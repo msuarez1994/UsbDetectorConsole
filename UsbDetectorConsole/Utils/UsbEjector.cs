@@ -77,15 +77,55 @@ namespace UsbDetectorConsole.Utils
 
               try
               {
-                  DeviceIoControl(
+                  bool locked = DeviceIoControl(
                       handle, FSCTL_LOCK_VOLUME,
                       IntPtr.Zero, 0, IntPtr.Zero, 0, out _, IntPtr.Zero
                   );
 
-                  DeviceIoControl(
+                  if (!locked)
+                  {
+                      int error = Marshal.GetLastWin32Error();
+                      Log.Warning(
+                          "No se pudo bloquear el volumen {Drive}, error Win32: {Error}",
+                          letraSinBarra,
+                          error
+                      );
+
+                      Console.ForegroundColor = ConsoleColor.Red;
+                      Console.WriteLine(
+                          "\n  ❌ No se puede expulsar la USB porque hay archivos o procesos usándola."
+                      );
+                      Console.ForegroundColor = ConsoleColor.Yellow;
+                      Console.WriteLine(
+                          "  Cierra cualquier archivo, carpeta o programa abierto desde la USB e intenta de nuevo.\n"
+                      );
+                      Console.ResetColor();
+                      return false;
+                  }
+
+                  bool dismounted = DeviceIoControl(
                       handle, FSCTL_DISMOUNT_VOLUME,
                       IntPtr.Zero, 0, IntPtr.Zero, 0, out _, IntPtr.Zero
                   );
+
+                  if (!dismounted)
+                  {
+                      int error = Marshal.GetLastWin32Error();
+                      Log.Warning(
+                          "No se pudo desmontar el volumen {Drive}, error Win32: {Error}",
+                          letraSinBarra,
+                          error
+                      );
+
+                      Console.ForegroundColor = ConsoleColor.Red;
+                      Console.WriteLine("\n  ❌ No se pudo desmontar la USB de forma segura.");
+                      Console.ForegroundColor = ConsoleColor.Yellow;
+                      Console.WriteLine(
+                          "  Cierra cualquier archivo, carpeta o programa abierto desde la USB e intenta de nuevo.\n"
+                      );
+                      Console.ResetColor();
+                      return false;
+                  }
 
                   bool ejected = DeviceIoControl(
                       handle, IOCTL_STORAGE_EJECT_MEDIA,

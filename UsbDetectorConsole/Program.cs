@@ -126,7 +126,7 @@ namespace UsbDetectorConsole
 
                     comando.Ejecutar(usbActual, ui);
 
-                    if (comando is ExpulsarUsbCommand)
+                    if (comando is ExpulsarUsbCommand { FueExpulsada: true })
                         return;
                 }
                 else

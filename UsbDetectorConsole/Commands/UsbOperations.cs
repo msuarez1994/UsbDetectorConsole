@@ -253,7 +253,7 @@ namespace UsbDetectorConsole.Commands
           public static void CopiarMp3(string rutaUsb, IConsoleUI ui)
         {
             const int BufferSize = 4 * 1024 * 1024; // 4 MB por hilo
-            const int MaxParalelo = 4;
+            const int MaxParalelo = 2;
 
             Console.Write("  📂 Destino (Enter = carpeta 'Musica' en el escritorio): ");
             string? inputDestino = Console.ReadLine()?.Trim();
@@ -319,7 +319,7 @@ namespace UsbDetectorConsole.Commands
                     using var origen = new FileStream(archivo, FileMode.Open, FileAccess.Read,
                         FileShare.Read, BufferSize, FileOptions.SequentialScan);
                     using var dest = new FileStream(destArchivo, FileMode.Create, FileAccess.Write,
-                        FileShare.None, BufferSize, FileOptions.WriteThrough);
+                        FileShare.None, BufferSize);
 
                     origen.CopyTo(dest, BufferSize);
 
