@@ -5,6 +5,6 @@
         event Action<string>? OnUsbConectada;
         event Action<string>? OnUsbDesconectada;
         void Iniciar();
-        string? DetectarUsbExistente();
+        IReadOnlyList<string> DetectarUsbsExistentes();
     }
 }

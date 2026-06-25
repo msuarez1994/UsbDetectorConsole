@@ -10,13 +10,13 @@ namespace UsbDetectorConsole.Commands
         public string MensajeConfirmacion => "¿Expulsar USB de forma segura?";
         public bool FueExpulsada { get; private set; }
 
-        public event Action? OnExpulsionExitosa;
+        public event Action<string>? OnExpulsionExitosa;
 
         public void Ejecutar(string rutaUsb, IConsoleUI ui)
         {
             FueExpulsada = UsbEjector.Expulsar(rutaUsb, ui);
             if (FueExpulsada)
-                OnExpulsionExitosa?.Invoke();
+                OnExpulsionExitosa?.Invoke(rutaUsb);
         }
     }
 }

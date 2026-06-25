@@ -1,4 +1,4 @@
-﻿using Serilog;
+using Serilog;
 using UsbDetectorConsole.UI;
 using UsbDetectorConsole.Detection;
 using UsbDetectorConsole.Commands;
@@ -7,20 +7,19 @@ namespace UsbDetectorConsole
 {
     static class Program
     {
-        // Variable global para saber qué USB está conectada
-        static string? usbActual;
-        
+        static readonly HashSet<string> usbsConectadas = new();
+
         // Señal para terminar la aplicación de forma controlada
         static readonly ManualResetEventSlim exitSignal = new ManualResetEventSlim(false);
-        
+
         static readonly IConsoleUI ui = new ConsoleUI();
         static readonly IUsbDetector detector = new UsbWatcher();
         static readonly List<IUsbCommand> comandos = CrearComandos();
-        
+
         static List<IUsbCommand> CrearComandos()
         {
             var expulsar = new ExpulsarUsbCommand();
-            expulsar.OnExpulsionExitosa += () => usbActual = null;
+            expulsar.OnExpulsionExitosa += ruta => usbsConectadas.Remove(ruta);
 
             return new List<IUsbCommand>
             {
@@ -37,7 +36,7 @@ namespace UsbDetectorConsole
 
         static void Main()
         {
-            Console.OutputEncoding = System.Text.Encoding.UTF8; 
+            Console.OutputEncoding = System.Text.Encoding.UTF8;
             Log.Logger = new LoggerConfiguration()
                 .MinimumLevel.Debug()
                 .WriteTo.Console(restrictedToMinimumLevel: Serilog.Events.LogEventLevel.Warning)
@@ -57,38 +56,38 @@ namespace UsbDetectorConsole
                 // Suscribirse a eventos USB
                 detector.OnUsbConectada += ruta =>
                 {
-                    usbActual = ruta;
+                    usbsConectadas.Add(ruta);
                     ui.EscribirLinea($"\n  ✅ USB CONECTADA: {ruta}\n", ConsoleColor.Green);
 
-                    Thread menuThread = new Thread(() => EjecutarMenu());
+                    Thread menuThread = new Thread(() => EjecutarMenu(ruta));
                     menuThread.IsBackground = true;
                     menuThread.Start();
                 };
 
                 detector.OnUsbDesconectada += ruta =>
                 {
-                    usbActual = null;
+                    usbsConectadas.Remove(ruta);
                     ui.EscribirLinea($"\n  ❌ USB DESCONECTADA: {ruta}", ConsoleColor.Red);
-                    ui.MostrarEsperandoUsb();
+                    if (usbsConectadas.Count == 0)
+                        ui.MostrarEsperandoUsb();
                 };
 
                 detector.Iniciar();
 
-                // Detectar USB ya conectada
-                string? usbExistente = detector.DetectarUsbExistente();
-                if (usbExistente != null)
+                // Detectar USBs ya conectadas al arrancar
+                var usbsExistentes = detector.DetectarUsbsExistentes();
+                foreach (var usb in usbsExistentes)
                 {
-                    usbActual = usbExistente;
-                    ui.EscribirLinea($"  ✅ USB DETECTADA: {usbActual}\n", ConsoleColor.Green);
+                    usbsConectadas.Add(usb);
+                    ui.EscribirLinea($"  ✅ USB DETECTADA: {usb}\n", ConsoleColor.Green);
 
-                    Thread menuThread = new Thread(() => EjecutarMenu());
+                    Thread menuThread = new Thread(() => EjecutarMenu(usb));
                     menuThread.IsBackground = true;
                     menuThread.Start();
                 }
-                else
-                {
+
+                if (usbsConectadas.Count == 0)
                     ui.MostrarEsperandoUsb();
-                }
 
                 exitSignal.Wait();
             }
@@ -97,11 +96,11 @@ namespace UsbDetectorConsole
                 Log.CloseAndFlush();
             }
         }
-        
-        static void EjecutarMenu()
+
+        static void EjecutarMenu(string rutaUsb)
         {
             var lookup = comandos.ToDictionary(c => c.Clave);
-            while (usbActual != null)
+            while (usbsConectadas.Contains(rutaUsb))
             {
                 ui.MostrarMenu(comandos);
                 string? opcion = ui.LeerEntrada();
@@ -124,7 +123,7 @@ namespace UsbDetectorConsole
                         continue;
                     }
 
-                    comando.Ejecutar(usbActual, ui);
+                    comando.Ejecutar(rutaUsb, ui);
 
                     if (comando is ExpulsarUsbCommand { FueExpulsada: true })
                         return;
@@ -135,6 +134,6 @@ namespace UsbDetectorConsole
                 }
             }
         }
-        
+
     }
 }

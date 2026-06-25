@@ -38,20 +38,17 @@ namespace UsbDetectorConsole.Detection
             });
         }
 
-        public string? DetectarUsbExistente()
+        public IReadOnlyList<string> DetectarUsbsExistentes()
         {
-            var drives = DriveInfo.GetDrives();
-            foreach (var drive in drives)
-            {
-                if (drive.DriveType == DriveType.Removable && drive.IsReady)
-                {
-                    Log.Information("USB ya conectada al iniciar: {Drive}", drive.Name);
-                    return drive.Name;
-                }
-            }
+            var drives = ObtenerRemovibles().ToList();
 
-            Log.Debug("No se encontró ninguna USB conectada al iniciar");
-            return null;
+            if (drives.Count == 0)
+                Log.Debug("No se encontró ninguna USB conectada al iniciar");
+            else
+                foreach (var drive in drives)
+                    Log.Information("USB ya conectada al iniciar: {Drive}", drive);
+
+            return drives;
         }
 
         private static HashSet<string> ObtenerRemovibles() =>
