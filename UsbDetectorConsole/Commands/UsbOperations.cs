@@ -158,13 +158,7 @@ namespace UsbDetectorConsole.Commands
 
               try
               {
-                  string[] archivos = Directory.GetFiles(
-                      ruta,
-                      $"*{busqueda}*",
-                      SearchOption.AllDirectories
-                  );
-
-                  foreach (string archivo in archivos)
+                  foreach (string archivo in Directory.EnumerateFiles(ruta, $"*{busqueda}*", SearchOption.AllDirectories))
                   {
                       FileInfo info = new FileInfo(archivo);
                       Console.ForegroundColor = ConsoleColor.White;
@@ -179,13 +173,7 @@ namespace UsbDetectorConsole.Commands
 
               try
               {
-                  string[] carpetas = Directory.GetDirectories(
-                      ruta,
-                      $"*{busqueda}*",
-                      SearchOption.AllDirectories
-                  );
-
-                  foreach (string carpeta in carpetas)
+                  foreach (string carpeta in Directory.EnumerateDirectories(ruta, $"*{busqueda}*", SearchOption.AllDirectories))
                   {
                       Console.ForegroundColor = ConsoleColor.Yellow;
                       Console.WriteLine($"    📂 {carpeta}");
@@ -323,7 +311,7 @@ namespace UsbDetectorConsole.Commands
 
                     origen.CopyTo(dest, BufferSize);
 
-                    long tamano = new FileInfo(archivo).Length;
+                    long tamano = origen.Length;
                     int n = Interlocked.Increment(ref copiados);
                     Interlocked.Add(ref bytesCopiadosTotal, tamano);
 
@@ -369,11 +357,105 @@ namespace UsbDetectorConsole.Commands
             );
         }
 
+        public static void LimpiarBasura(string ruta, IConsoleUI ui)
+        {
+            Log.Debug("Limpiando archivos basura en {Ruta}", ruta);
+
+            var archivosBasura = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+            {
+                "Thumbs.db", ".DS_Store", "desktop.ini"
+            };
+            var carpetasBasura = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+            {
+                "System Volume Information"
+            };
+
+            Console.ForegroundColor = ConsoleColor.White;
+            Console.WriteLine("  🗑  Buscando archivos basura del sistema...\n");
+            Console.ResetColor();
+
+            int eliminados = 0;
+            LimpiarBasuraRecursivo(ruta, archivosBasura, carpetasBasura, ref eliminados, ui);
+
+            Console.WriteLine();
+            Log.Information("Limpieza de basura en {Ruta}: {Count} elemento(s) eliminado(s)", ruta, eliminados);
+
+            Console.ForegroundColor = eliminados > 0 ? ConsoleColor.Green : ConsoleColor.Yellow;
+            Console.WriteLine($"  {(eliminados > 0 ? "✅" : "⚠")} {eliminados} elemento(s) eliminado(s).\n");
+            Console.ResetColor();
+        }
+
+        private static void LimpiarBasuraRecursivo(
+            string ruta,
+            HashSet<string> archivosBasura,
+            HashSet<string> carpetasBasura,
+            ref int contador,
+            IConsoleUI ui)
+        {
+            try
+            {
+                foreach (string archivo in Directory.EnumerateFiles(ruta))
+                {
+                    if (!archivosBasura.Contains(Path.GetFileName(archivo)))
+                        continue;
+
+                    try
+                    {
+                        File.Delete(archivo);
+                        Console.ForegroundColor = ConsoleColor.Green;
+                        Console.WriteLine($"    🗑  Eliminado: {archivo}");
+                        contador++;
+                    }
+                    catch (Exception ex)
+                    {
+                        Log.Warning(ex, "No se pudo eliminar {Archivo}", archivo);
+                        Console.ForegroundColor = ConsoleColor.Red;
+                        Console.WriteLine($"    ❌ Sin permiso: {archivo}");
+                    }
+                    Console.ResetColor();
+                }
+
+                foreach (string carpeta in Directory.EnumerateDirectories(ruta))
+                {
+                    if (carpetasBasura.Contains(Path.GetFileName(carpeta)))
+                    {
+                        try
+                        {
+                            Directory.Delete(carpeta, recursive: true);
+                            Console.ForegroundColor = ConsoleColor.Green;
+                            Console.WriteLine($"    🗑  Eliminada: {carpeta}  (carpeta)");
+                            contador++;
+                        }
+                        catch (Exception ex)
+                        {
+                            Log.Warning(ex, "No se pudo eliminar carpeta {Carpeta}", carpeta);
+                            Console.ForegroundColor = ConsoleColor.Red;
+                            Console.WriteLine($"    ❌ Sin permiso: {carpeta}");
+                        }
+                        Console.ResetColor();
+                    }
+                    else
+                    {
+                        LimpiarBasuraRecursivo(carpeta, archivosBasura, carpetasBasura, ref contador, ui);
+                    }
+                }
+            }
+            catch (UnauthorizedAccessException)
+            {
+                Log.Warning("Acceso denegado al limpiar en {Ruta}", ruta);
+            }
+            catch (Exception ex)
+            {
+                Log.Error(ex, "Error al limpiar basura en {Ruta}", ruta);
+                ui.MostrarError(ex.Message);
+            }
+        }
+
         private static void BuscarOcultosRecursivo(string ruta, ref int contador)
           {
               try
               {
-                  foreach (string archivo in Directory.GetFiles(ruta))
+                  foreach (string archivo in Directory.EnumerateFiles(ruta))
                   {
                       FileInfo info = new FileInfo(archivo);
                       if ((info.Attributes & FileAttributes.Hidden) != 0)
@@ -386,7 +468,7 @@ namespace UsbDetectorConsole.Commands
                       }
                   }
 
-                  foreach (string carpeta in Directory.GetDirectories(ruta))
+                  foreach (string carpeta in Directory.EnumerateDirectories(ruta))
                   {
                       DirectoryInfo info = new DirectoryInfo(carpeta);
                       if ((info.Attributes & FileAttributes.Hidden) != 0)
@@ -411,7 +493,7 @@ namespace UsbDetectorConsole.Commands
           {
               try
               {
-                  foreach (string archivo in Directory.GetFiles(ruta))
+                  foreach (string archivo in Directory.EnumerateFiles(ruta))
                   {
                       FileInfo info = new FileInfo(archivo);
                       if ((info.Attributes & FileAttributes.Hidden) != 0)
@@ -425,7 +507,7 @@ namespace UsbDetectorConsole.Commands
                       }
                   }
 
-                  foreach (string carpeta in Directory.GetDirectories(ruta))
+                  foreach (string carpeta in Directory.EnumerateDirectories(ruta))
                   {
                       DirectoryInfo info = new DirectoryInfo(carpeta);
                       if ((info.Attributes & FileAttributes.Hidden) != 0)

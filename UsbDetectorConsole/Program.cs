@@ -31,6 +31,7 @@ namespace UsbDetectorConsole
                 new BuscarPorNombreCommand(),
                 new InfoUsbCommand(),
                 new CopiarMp3Command(),
+                new LimpiarBasuraCommand(),
                 expulsar
             };
         }

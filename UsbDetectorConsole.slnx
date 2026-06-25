@@ -1,3 +1,4 @@
 <Solution>
   <Project Path="UsbDetectorConsole/UsbDetectorConsole.csproj" />
+  <Project Path="UsbDetectorConsole.Tests/UsbDetectorConsole.Tests.csproj" />
 </Solution>
